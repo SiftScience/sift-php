@@ -206,6 +206,43 @@ $response = $sift->deleteWebhook('webhook_id');
 $response->isOk()
 ```
 
+### Global Profile
+
+Global Profile is a **server-side** API: the API key needs the `GLOBAL_PROFILE_API` permission. Never use the key in client-side or mobile code.
+
+#### Get a Global Profile by user ID
+```php
+$sift = new SiftClient(['api_key' => 'my_api_key', 'account_id' => 'my_account_id']);
+$response = $sift->getGlobalProfile('some_user_id', ['global_only' => false, 'include_own_data' => true]);
+$response->isOk();
+$response->body['profile_summary']['identity_found'];
+```
+- `$user_id` (required): non-blank string; an `InvalidArgumentException` is thrown otherwise.
+- `global_only` (optional, server default `false`) and `include_own_data` (optional, server default `true`) are sent only when you set them. `global_only` restricts the profile to Sift Global Network data; `include_own_data` controls whether your account's own data is included.
+
+#### Look up a Global Profile by attributes
+```php
+$sift = new SiftClient(['api_key' => 'my_api_key', 'account_id' => 'my_account_id']);
+$response = $sift->lookupGlobalProfile('buyer@example.com', '+14806918794', ['global_only' => false]);
+$response->isOk();
+```
+- `$email` (required): trimmed, non-empty, at most 320 characters. A request with only a phone is invalid.
+- `$phone` (optional): omitted from the request when null or blank. Must be E.164: a leading `+`, then country code and number, 8 to 15 digits after the `+`, first digit 1-9 (e.g. `+14806918794`, `+442071838750`, `+61291234567`). Spaces, hyphens, dots and parentheses are stripped and the stripped value is sent. National formats such as `(480) 691-8794` and `001 480 691 8794` are not accepted by the SDK and throw an `InvalidArgumentException`.
+- `global_only` (optional, server default `false`): sent only when you set it.
+- A lookup records the supplied email (and phone) in your Sift account as a synthetic user. Do not call it for data you do not want recorded.
+
+Both methods return a `SiftResponse` (or `null` if the request could not be sent, like the other client methods); `global_only` and `include_own_data` must be booleans; the parsed JSON is in `$response->body`. When `profile_summary.identity_found` is `false`, `identity_age`, `user_decisions`, `chargebacks`, `orders`, `transactions` and `locations` are `null`. Failures return a non-zero `$response->apiStatus` (and `$response->httpStatusCode` such as 400); `isOk()` is false.
+
+| status | error_code | Meaning |
+|---|---|---|
+| 0 | - | success |
+| 51 | INVALID_API_KEY | key malformed or missing |
+| 52 | UNAUTHORIZED | key does not belong to `account_id` |
+| 53 | PERMISSION_DENIED / ENTITLEMENT_REQUIRED | key lacks GLOBAL_PROFILE_API, or tenant not entitled |
+| 55 | INVALID_PARAMETER | bad parameter (blank user id, missing email, etc.) |
+| -4 | RATE_LIMIT_EXCEEDED | per-account limit; retry with backoff |
+| -1 | SERVER_ERROR | unexpected error |
+
 ## Contributing
 Run the tests from the project root with [PHPUnit](http://phpunit.de) like this:
 

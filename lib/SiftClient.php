@@ -8,6 +8,10 @@ class SiftClient {
     const API3_VERSION = '3';
     const API_VERIFICATION = '1.1';
     const DEFAULT_TIMEOUT = 2;
+    const MAX_EMAIL_LENGTH = 320;
+    // E.164: leading '+', first digit 1-9, 8 to 15 digits in total after the '+'.
+    // TODO(ATLAS-548): the server will start requiring country codes for phone numbers.
+    const E164_PHONE_PATTERN = '/^\+[1-9]\d{7,14}$/';
 
     private $api_key;
     private $account_id;
@@ -370,6 +374,141 @@ class SiftClient {
             $this->logError($e->getMessage());
             return null;
         }
+    }
+
+    /**
+     * Gets the Global Profile for a user.
+     *
+     * Requires an API key with the GLOBAL_PROFILE_API permission. Server-side use only.
+     *
+     * @param string $user_id  The ID of the user. Required and non-blank.
+     *
+     * @param array $opts  Array of optional parameters for this request:
+     *     - string 'account_id': by default, this client's account ID is used.
+     *     - int 'timeout': By default, this client's timeout is used.
+     *     - bool 'global_only': Only use global data (server default false). Sent only when set.
+     *     - bool 'include_own_data': Include the account's own data (server default true).
+     *           Sent only when set.
+     *
+     * @return null|SiftResponse
+     * @throws InvalidArgumentException if $user_id is not a non-blank string.
+     */
+    public function getGlobalProfile($user_id, $opts = []) {
+        $this->mergeArguments($opts, [
+            'account_id' => $this->account_id,
+            'timeout' => $this->timeout,
+            'global_only' => null,
+            'include_own_data' => null,
+        ]);
+
+        $this->validateArgument($this->account_id, 'accountId', 'string');
+        if (!is_string($user_id) || trim($user_id) === '') {
+            throw new InvalidArgumentException("user id must be a non-blank string.");
+        }
+
+        $params = $this->globalProfileParams($opts, ['global_only', 'include_own_data']);
+
+        $url = ($this->api_endpoint .
+                '/v3/accounts/' . rawurlencode($opts['account_id']) .
+                '/global_profile/users/' . rawurlencode($user_id));
+
+        try {
+            $request = new SiftRequest($url, SiftRequest::GET, $opts['timeout'], self::API3_VERSION, [
+                'auth' => $this->api_key . ':',
+                'params' => $params,
+            ]);
+            return $request->send();
+        } catch (Exception $e) {
+            $this->logError($e->getMessage());
+            return null;
+        }
+    }
+
+    /**
+     * Looks up a Global Profile by email (and optionally phone).
+     *
+     * A lookup records the supplied email (and phone) in your Sift account as a synthetic user.
+     * Requires an API key with the GLOBAL_PROFILE_API permission. Server-side use only.
+     *
+     * @param string $email  Required. Trimmed; must be non-empty and at most 320 characters.
+     *
+     * @param string|null $phone  Optional. If non-blank it must be E.164 (e.g. '+14806918794');
+     *     spaces, hyphens, dots and parentheses are stripped before validation and sending.
+     *
+     * @param array $opts  Array of optional parameters for this request:
+     *     - string 'account_id': by default, this client's account ID is used.
+     *     - int 'timeout': By default, this client's timeout is used.
+     *     - bool 'global_only': Only use global data (server default false). Sent only when set.
+     *
+     * @return null|SiftResponse
+     * @throws InvalidArgumentException if $email or $phone is invalid.
+     */
+    public function lookupGlobalProfile($email, $phone = null, $opts = []) {
+        $this->mergeArguments($opts, [
+            'account_id' => $this->account_id,
+            'timeout' => $this->timeout,
+            'global_only' => null,
+        ]);
+
+        $this->validateArgument($this->account_id, 'accountId', 'string');
+        $body = $this->buildGlobalProfileLookupBody($email, $phone);
+
+        $params = $this->globalProfileParams($opts, ['global_only']);
+
+        $url = ($this->api_endpoint .
+                '/v3/accounts/' . rawurlencode($opts['account_id']) .
+                '/global_profile/lookup');
+
+        try {
+            $request = new SiftRequest($url, SiftRequest::POST, $opts['timeout'], self::API3_VERSION, [
+                'auth' => $this->api_key . ':',
+                'body' => $body,
+                'params' => $params,
+            ]);
+            return $request->send();
+        } catch (Exception $e) {
+            $this->logError($e->getMessage());
+            return null;
+        }
+    }
+
+    private function globalProfileParams($opts, $names) {
+        $params = [];
+        foreach ($names as $name) {
+            if ($opts[$name] !== null) {
+                if (!is_bool($opts[$name])) {
+                    throw new InvalidArgumentException("{$name} must be a boolean.");
+                }
+                $params[$name] = $opts[$name] ? 'true' : 'false';
+            }
+        }
+        return $params;
+    }
+
+    private function buildGlobalProfileLookupBody($email, $phone) {
+        if (!is_string($email) || trim($email) === '') {
+            throw new InvalidArgumentException("email is required and must be a non-blank string.");
+        }
+        $email = trim($email);
+        $length = function_exists('mb_strlen') ? mb_strlen($email, 'UTF-8') : strlen($email);
+        if ($length > self::MAX_EMAIL_LENGTH) {
+            throw new InvalidArgumentException(
+                "email must be at most " . self::MAX_EMAIL_LENGTH . " characters.");
+        }
+        $body = ['email' => $email];
+
+        if ($phone !== null && (!is_string($phone) || trim($phone) !== '')) {
+            if (!is_string($phone)) {
+                throw new InvalidArgumentException("phone must be a string in E.164 format, e.g. +14806918794.");
+            }
+            $normalized = preg_replace('/[\s\-.()]/', '', $phone);
+            if (!preg_match(self::E164_PHONE_PATTERN, $normalized)) {
+                throw new InvalidArgumentException(
+                    "phone must be in E.164 format, e.g. +14806918794 (got '{$phone}').");
+            }
+            $body['phone'] = $normalized;
+        }
+        return $body;
     }
 
     /**
