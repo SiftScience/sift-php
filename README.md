@@ -65,6 +65,7 @@ To learn more about the Events API visit our [developer docs](https://developers
 - `include_score_percentiles`: `:true` or `:false`
 - `warnings`: `:true` or `:false`
 - `abuse_types`: `["payment_abuse", "content_abuse", "content_abuse", "account_abuse", "legacy", "account_takeover"]`
+- `return_signals`: list of signal aliases, e.g. `["country", "ip_network"]` (see [Return signals](#return-signals))
 
 Here's an example that sends a `$transaction` event to Sift.
 ```php
@@ -82,6 +83,26 @@ $response = $sift->track('$transaction', [
     'distance_traveled' => 5.26,
 ]);
 ```
+
+#### Return signals
+Pass `return_signals` to `track` to get signal values back in the response.
+```php
+$response = $sift->track('$create_order', [
+    '$user_id' => '23056',
+    '$order_id' => 'ORDER-28168441',
+], [
+    'return_score' => true,
+    'return_signals' => ['country', 'ip_network', 'account_age_days'],
+]);
+$signals = $response->body['score_response']['signals'] ?? null;
+$signalErrors = $response->body['score_response']['signal_errors'] ?? null;
+```
+- Needs a synchronous option (`return_score`, `return_action` or `return_workflow_status`); without one the server ignores `return_signals`. The client does not enable one for you.
+- At most 15 aliases per request; the server rejects the whole request above that. The client does not enforce the limit or validate alias names.
+- Blank and non-string entries are dropped, entries are trimmed and de-duplicated; nothing is sent if the list ends up empty.
+- Every value in `signals` is a string (even numeric ones, e.g. `"412.0"`) and may be `null`; a `null` value is kept as a key with a null value.
+- Per-alias failures (e.g. `INVALID_SIGNAL`, `NOT_SUPPORTED_FOR_PRODUCT`) appear in `signal_errors`; the request still succeeds. Treat error values as open-ended strings.
+- Both fields are absent when `return_signals` was not used. The list of aliases is maintained by Sift; see our [developer docs](https://developers.sift.com/docs/php/events-api/overview).
 
 ### Label a user as good/bad
 ```php

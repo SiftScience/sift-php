@@ -103,6 +103,13 @@ class SiftClient {
      *     - array 'abuse_types': List of abuse types, specifying for which abuse types a score
      *          should be returned (if scores were requested).  If not specified, a score will
      *          be returned for every abuse_type to which you are subscribed.
+     *     - array 'return_signals': List of signal aliases (strings) to return in the response as
+     *           'signals' and 'signal_errors'.  Requires a synchronous option ('return_score',
+     *           'return_action' or 'return_workflow_status'); otherwise the server ignores it.
+     *           The server accepts at most 15 aliases and rejects the whole request above that;
+     *           this client does not enforce the limit.  Non-string and blank entries are dropped,
+     *           entries are trimmed and de-duplicated, order is kept.  Nothing is sent if the
+     *           cleaned list is empty.
      *     - int 'timeout': By default, this client's timeout is used.
      *     - string 'version': By default, this client's version is used.
      *     - string 'path': The URL path to use for this call.  By default, the path for the requested
@@ -120,6 +127,7 @@ class SiftClient {
             'return_action' => false,
             'return_workflow_status' => false,
             'return_route_info' => false,
+            'return_signals' => [],
             'force_workflow_run' => false,
             'abuse_types' => [],
             'path' => null,
@@ -153,6 +161,16 @@ class SiftClient {
             $params['force_workflow_run'] = 'true';
         if ($opts['abuse_types'])
             $params['abuse_types'] = implode(',', $opts['abuse_types']);
+        if (is_array($opts['return_signals'])) {
+            $signals = [];
+            foreach ($opts['return_signals'] as $signal) {
+                if (is_string($signal) && trim($signal) !== '') {
+                    $signals[trim($signal)] = true;
+                }
+            }
+            if ($signals)
+                $params['return_signals'] = implode(',', array_map('strval', array_keys($signals)));
+        }
         if ($opts['include_score_percentiles'] || $opts['include_warnings']) {
             $fields = [];
             if ($opts['include_score_percentiles']) {
