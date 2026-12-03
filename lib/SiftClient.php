@@ -106,10 +106,8 @@ class SiftClient {
      *     - array 'return_signals': List of signal aliases (strings) to return in the response as
      *           'signals' and 'signal_errors'.  Requires a synchronous option ('return_score',
      *           'return_action' or 'return_workflow_status'); otherwise the server ignores it.
-     *           The server accepts at most 15 aliases and rejects the whole request above that;
-     *           this client does not enforce the limit.  Non-string and blank entries are dropped,
-     *           entries are trimmed and de-duplicated, order is kept.  Nothing is sent if the
-     *           cleaned list is empty.
+     *           Non-string and blank entries are dropped, entries are trimmed and de-duplicated,
+     *           order is kept.  Nothing is sent if the cleaned list is empty.
      *     - int 'timeout': By default, this client's timeout is used.
      *     - string 'version': By default, this client's version is used.
      *     - string 'path': The URL path to use for this call.  By default, the path for the requested

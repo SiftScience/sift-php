@@ -98,7 +98,7 @@ $signals = $response->body['score_response']['signals'] ?? null;
 $signalErrors = $response->body['score_response']['signal_errors'] ?? null;
 ```
 - Needs a synchronous option (`return_score`, `return_action` or `return_workflow_status`); without one the server ignores `return_signals`. The client does not enable one for you.
-- At most 15 aliases per request; the server rejects the whole request above that. The client does not enforce the limit or validate alias names.
+- The client does not validate alias names.
 - Blank and non-string entries are dropped, entries are trimmed and de-duplicated; nothing is sent if the list ends up empty.
 - Every value in `signals` is a string (even numeric ones, e.g. `"412.0"`) and may be `null`; a `null` value is kept as a key with a null value.
 - Per-alias failures (e.g. `INVALID_SIGNAL`, `NOT_SUPPORTED_FOR_PRODUCT`) appear in `signal_errors`; the request still succeeds. Treat error values as open-ended strings.

@@ -58,7 +58,7 @@ class SiftClientReturnSignalsTest extends TestCase {
         $this->assertTrue($r->isOk());
     }
 
-    public function testSixteenAliasesSentUnchanged(): void {
+    public function testManyAliasesSentUnchanged(): void {
         $aliases = [];
         for ($i = 1; $i <= 16; $i++) {
             $aliases[] = 'alias_' . $i;
