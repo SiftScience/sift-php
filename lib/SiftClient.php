@@ -520,7 +520,7 @@ class SiftClient {
             $normalized = preg_replace('/[\s\-.()]/', '', $phone);
             if (!preg_match(self::E164_PHONE_PATTERN, $normalized)) {
                 throw new InvalidArgumentException(
-                    "phone must be in E.164 format, e.g. +14806918794 (got '{$phone}').");
+                    "phone must be in E.164 format, e.g. +14806918794.");
             }
             $body['phone'] = $normalized;
         }
