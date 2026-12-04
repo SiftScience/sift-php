@@ -1,3 +1,7 @@
+4.10.0 (2026-12-01)
+================
+- Added support for Global Profile API: `getGlobalProfile` and `lookupGlobalProfile`
+
 4.9.0 (2026-09-30)
 ================
 - Added support for $nationality, $year_of_birth fields to $create_account, $update_account events
