@@ -1,6 +1,8 @@
 4.10.0 (2026-12-01)
 ================
 - Added support for Global Profile API: `getGlobalProfile` and `lookupGlobalProfile`
+- Added `return_signals` option to `track` (Events API): list of signal aliases returned in the
+  `signals` and `signal_errors` fields of `score_response`
 
 4.9.0 (2026-09-30)
 ================
